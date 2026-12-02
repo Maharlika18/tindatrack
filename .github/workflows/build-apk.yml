@@ -1,0 +1,65 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # ---------- Flutter project ----------
+      - name: Setup Flutter
+        if: ${{ hashFiles('pubspec.yaml') != '' }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build Flutter APK
+        if: ${{ hashFiles('pubspec.yaml') != '' }}
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      # ---------- Web / Capacitor project ----------
+      - name: Setup Node
+        if: ${{ hashFiles('package.json') != '' && hashFiles('pubspec.yaml') == '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Capacitor / Node APK
+        if: ${{ hashFiles('package.json') != '' && hashFiles('pubspec.yaml') == '' }}
+        run: |
+          npm install
+          npm run build --if-present
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      # ---------- Native Android project ----------
+      - name: Build native Android APK
+        if: ${{ hashFiles('package.json') == '' && hashFiles('pubspec.yaml') == '' && hashFiles('gradlew') != '' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      # ---------- Upload ----------
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TindaTrack-apk
+          path: |
+            **/build/app/outputs/flutter-apk/*.apk
+            **/build/outputs/apk/**/*.apk
+          if-no-files-found: error
