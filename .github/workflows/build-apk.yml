@@ -11,6 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Move project to root if nested
+        run: |
+          if [ ! -f package.json ] && [ ! -f pubspec.yaml ] && [ ! -f gradlew ]; then
+            DIR=$(find . -maxdepth 4 \( -name package.json -o -name pubspec.yaml -o -name gradlew \) -not -path "*/node_modules/*" -not -path "./.git/*" | head -1 | xargs dirname)
+            echo "Found project in: $DIR"
+            cp -a "$DIR"/. .
+          fi
+          ls -la
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
